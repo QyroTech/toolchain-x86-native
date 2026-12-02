@@ -1,9 +1,11 @@
 FROM ros:humble-ros-base
 
 ENV DEBIAN_FRONTEND=noninteractive
+ENV PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 
-# 安装编译和运行时依赖
-RUN apt-get update && apt-get install -y \
+# 替换 Ubuntu apt 源
+RUN sed -i 's@//.*archive.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g; s@//.*security.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list && \
+    apt-get update && apt-get install -y \
     net-tools \
     openssh-client \
     openssh-server \
@@ -11,18 +13,37 @@ RUN apt-get update && apt-get install -y \
     iputils-ping \
     python3-pip \
     git \
-    cmake \
     libopencv-dev \
     libssl-dev \
     libyaml-cpp-dev \
     ffmpeg \
     pybind11-dev \
-    && pip3 install colcon-common-extensions nanobind numpy opencv-python -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    wget \
+    libprotobuf-dev \
+    protobuf-compiler \
+    libx11-dev \
+    libxext-dev \
+    libxrandr-dev \
+    libxi-dev \
+    libxcursor-dev \
+    libxinerama-dev \
+    libgl1-mesa-dev \
+    libglu1-mesa-dev \
+    libxrender-dev \
+    libxfixes-dev \
+    && pip3 install colcon-common-extensions nanobind numpy opencv-python protobuf \
     && rm -rf /var/lib/apt/lists/*
 
-# 安装 ONNX Runtime（x64 预编译包）
-ADD common/onnxruntime-linux-x64-1.18.0.tgz /usr/local/onnxruntime/
-RUN mv /usr/local/onnxruntime/onnxruntime-linux-x64-1.18.0/* /usr/local/onnxruntime/ && \
-    rmdir /usr/local/onnxruntime/onnxruntime-linux-x64-1.18.0
-RUN echo '/usr/local/onnxruntime/lib' > /etc/ld.so.conf.d/onnxruntime.conf && \
-    ldconfig
+# 安装指定版本 CMake
+RUN wget -q https://github.com/Kitware/CMake/releases/download/v3.29.2/cmake-3.29.2-linux-x86_64.sh -O /tmp/cmake.sh && \
+    chmod +x /tmp/cmake.sh && \
+    /tmp/cmake.sh --skip-license --prefix=/usr/local && \
+    rm /tmp/cmake.sh
+
+# ONNX Runtime
+RUN wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.18.0/onnxruntime-linux-x64-1.18.0.tgz -O /tmp/onnxruntime.tgz && \
+    tar -xzf /tmp/onnxruntime.tgz -C /usr/local/ && \
+    mv /usr/local/onnxruntime-linux-x64-1.18.0 /usr/local/onnxruntime && \
+    echo '/usr/local/onnxruntime/lib' > /etc/ld.so.conf.d/onnxruntime.conf && \
+    ldconfig && \
+    rm /tmp/onnxruntime.tgz
